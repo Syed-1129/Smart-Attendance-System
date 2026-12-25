@@ -117,14 +117,28 @@ function studentScan(){shell('Scan classroom QR','STUDENT CHECK-IN');content.inn
 async function loadQrScannerLibrary(){
   if(window.Html5Qrcode) return window.Html5Qrcode;
   if(!window.__classPulseQrLibraryPromise){
-    window.__classPulseQrLibraryPromise=new Promise((resolve,reject)=>{
-      const script=document.createElement('script');
-      script.src='https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js';
-      script.async=true;
-      script.onload=()=>window.Html5Qrcode?resolve(window.Html5Qrcode):reject(new Error('QR scanner library loaded but Html5Qrcode is unavailable.'));
-      script.onerror=()=>reject(new Error('Could not download the QR scanner library. Check your internet connection.'));
-      document.head.appendChild(script);
-    });
+    window.__classPulseQrLibraryPromise=(async()=>{
+      // Try more than one CDN. Some mobile networks or browser filters block unpkg.
+      const sources=[
+        'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/minified/html5-qrcode.min.js',
+        'https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js'
+      ];
+      let lastError=null;
+      for(const src of sources){
+        try{
+          await new Promise((resolve,reject)=>{
+            const script=document.createElement('script');
+            script.src=src;
+            script.async=true;
+            script.onload=()=>window.Html5Qrcode?resolve():reject(new Error('Scanner library was downloaded but did not initialize.'));
+            script.onerror=()=>reject(new Error('Could not load '+new URL(src).hostname));
+            document.head.appendChild(script);
+          });
+          if(window.Html5Qrcode) return window.Html5Qrcode;
+        }catch(err){lastError=err;}
+      }
+      throw new Error('Could not load the QR scanner from either CDN. Check your internet connection or try another network. '+(lastError?.message||''));
+    })();
   }
   return window.__classPulseQrLibraryPromise;
 }
